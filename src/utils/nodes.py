@@ -1,0 +1,33 @@
+from src.utils.states import GenerateAnalystsState, InterviewState, ResearchGraphState
+from src.utils.objects import Perspectives, Analyst
+from src.utils.models import llm
+from langchain.messages import SystemMessage, HumanMessage
+from src.utils.prompts import analyst_instructions, question_instructions, answer_instructions, section_writer_instructions, report_writer_instructions, intro_conclusion_instructions
+from dotenv import load_dotenv
+from langchain_core.messages import get_buffer_string
+from langchain_tavily import TavilySearch
+from src.utils.prompts import search_instructions
+from src.utils.states import InterviewState, SearchQuery
+from langgraph.types import interrupt
+
+
+load_dotenv()
+
+# nodes
+def create_analysts(state: GenerateAnalystsState): 
+    """ Create analysts """
+    topic=state['topic']
+    max_analysts=state['max_analysts']
+    human_analyst_feedback=state.get('human_analyst_feedback', '')
+        
+    # Enforce structured output
+    structured_llm = llm.with_structured_output(Perspectives)
+
+    # System message
+    system_message = analyst_instructions.format(topic=topic,
+                                                            human_analyst_feedback=human_analyst_feedback,max_analysts=max_analysts)
+    # Generate question 
+    analysts = structured_llm.invoke([SystemMessage(content=system_message)]+[HumanMessage(content="Generate the set of analysts.")])
+    
+    # Write the list of analysis to state
+    return {"analysts": analysts.analysts}
